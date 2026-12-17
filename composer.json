@@ -20,15 +20,19 @@
     }
   ],
   "require": {
-    "php": "^8.3"
+    "php": "^8.3",
+    "wonderwp/dependency-injection": "dev-feature/php_8",
+    "wonderwp/functions": "dev-feature/php_8",
+    "wonderwp/http-foundation": "dev-feature/increase_http_foundation_lib_version"
+  },
+  "suggest": {
+    "wonderwp/form": "Required by the edit fragment (t_edit.php)",
+    "wonderwp/notification": "Notifications displayed by the list, edit and options fragments"
   },
   "require-dev": {
-    "wonderwp/dependency-injection": "dev-feature/php_8",
-    "wonderwp/http-foundation": "dev-feature/increase_http_foundation_lib_version",
     "wonderwp/notification": "dev-feature/php_8",
     "wonderwp/form": "dev-feature/increase_validation_lib_version",
-    "phpunit/phpunit": "^12.0",
-    "wonderwp/functions": "dev-feature/php_8"
+    "phpunit/phpunit": "^12.0"
   },
   "autoload": {
     "psr-4": {

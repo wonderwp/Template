@@ -1,5 +1,7 @@
 <?php
 
+defined('ABSPATH') || exit;
+
 if (!empty($notification)) {
     echo $notification;
 }
@@ -13,11 +15,65 @@ if(!isset($formAttributes)){
 }
 $_formAttributes = \WonderWp\Functions\array_merge_recursive_distinct($defaultFormAttributes,$formAttributes);
 
+// D4 (point 6): no text domain = WordPress can never actually translate this string, so the
+// call just hid the fact that it stays in whatever language it is written in. Default to
+// English, and let the caller override it with an already-translated string.
+$submitLabel = isset($submitLabel) && is_string($submitLabel) ? $submitLabel : 'Save';
+
+// TPL-001: a user needs this capability (default edit_pages, matching the capability every
+// known WonderWp module already grants its admin menu — see WwpAdminChangerService's
+// DEFAULTMODULECAP) and a valid nonce to save. Pass a stricter 'optionsCapability' (e.g.
+// 'manage_options') to lock a given page down further.
+$optionsCapability = !empty($optionsCapability) ? (string) $optionsCapability : 'edit_pages';
+$nonceAction = 'wwp_save_options';
+$nonceName   = '_wwp_options_nonce';
+
 /* @var $options array */
-if ($request->getMethod() == 'POST' && !empty($request->request->get('saveOptions'))) {
-    foreach ($options as $value) {
-        if (!empty($value['id'])) {
-            update_option($value['id'], stripslashes($request->request->get($value['id'])));
+$posted = $request->request->all(); // all() never throws on array values, unlike InputBag::get()
+if ($request->isMethod('POST') && !empty($posted['saveOptions'])) {
+    $nonce = $posted[$nonceName] ?? '';
+    if (!current_user_can($optionsCapability) || !is_string($nonce) || !wp_verify_nonce($nonce, $nonceAction)) {
+        echo '<div class="notice notice-error"><p>' . esc_html__('Options not saved: you are not allowed to change them, or the page has expired.') . '</p></div>';
+    } else {
+        foreach ($options as $value) {
+            if (empty($value['id']) || empty($value['type'])) {
+                continue;
+            }
+            $raw = $posted[$value['id']] ?? null;
+            if ($raw !== null && !is_scalar($raw)) {
+                continue;
+            }
+            switch ($value['type']) {
+                case 'checkbox':
+                    $new = $raw ? 'true' : '';
+                    break;
+                case 'select':
+                case 'radio':
+                    if ($raw === null || !array_key_exists((string) $raw, (array) ($value['options'] ?? []))) {
+                        continue 2;
+                    }
+                    $new = (string) $raw;
+                    break;
+                case 'password':
+                    if ($raw === null || $raw === '') {
+                        continue 2; // empty field = keep the stored secret (TPL-003)
+                    }
+                    $new = (string) $raw;
+                    break;
+                case 'text':
+                case 'textarea':
+                    if ($raw === null) {
+                        continue 2; // field absent from the POST: do not wipe the option
+                    }
+                    $new = $value['type'] === 'text' ? sanitize_text_field((string) $raw) : sanitize_textarea_field((string) $raw);
+                    break;
+                default:
+                    continue 2;
+            }
+            if (isset($value['sanitize']) && is_callable($value['sanitize'])) {
+                $new = call_user_func($value['sanitize'], (string) $raw);
+            }
+            update_option($value['id'], $new);
         }
     }
 }
@@ -27,24 +83,26 @@ if ($request->getMethod() == 'POST' && !empty($request->request->get('saveOption
     <form <?php echo \WonderWp\Functions\paramsToHtml($_formAttributes) ?>>
 
         <table class="form-table">
-            <?php foreach ($options
+            <?php
+            foreach ($options as $value) {
 
-            as $value) {
+                // TPL-002: every value printed below is escaped, since it may come from any user
+                // able to save this page (or, for $current, from the developer's own 'std').
+                $id      = (string) ($value['id'] ?? '');
+                $stored  = get_option($id, '');
+                $current = ($stored !== '' && $stored !== false) ? (string) $stored : (string) ($value['std'] ?? '');
 
-            switch ($value['type']) {
+                switch ($value['type']) {
             case 'password' :
             case 'text':
                 ?>
                 <tr>
-                <th scope="row"><label for="<?php echo $value['id']; ?>"><?php echo __($value['name']); ?></label></th>
+                <th scope="row"><label for="<?php echo esc_attr($id); ?>"><?php echo esc_html($value['name'] ?? ''); ?></label></th>
                 <td>
-                    <input name="<?php echo $value['id']; ?>" id="<?php echo $value['id']; ?>"
-                           type="<?php echo $value['type']; ?>" value="<?php if (get_option($value['id']) != "") {
-                        echo get_option($value['id']);
-                    } else {
-                        echo $value['std'];
-                    } ?>"/>
-                    <span class="description"><?php echo __($value['desc']); ?></span>
+                    <input name="<?php echo esc_attr($id); ?>" id="<?php echo esc_attr($id); ?>"
+                           type="<?php echo esc_attr($value['type']); ?>"
+                           value="<?php echo $value['type'] === 'password' ? '' : esc_attr($current); ?>"/>
+                    <span class="description"><?php echo wp_kses_post($value['desc'] ?? ''); ?></span>
                 </td>
                 </tr><?php
                 break;
@@ -52,17 +110,13 @@ if ($request->getMethod() == 'POST' && !empty($request->request->get('saveOption
             case 'select':
                 ?>
                 <tr>
-                <th scope="row"><label for="<?php echo $value['id']; ?>"><?php echo __($value['name']); ?></label></th>
+                <th scope="row"><label for="<?php echo esc_attr($id); ?>"><?php echo esc_html($value['name'] ?? ''); ?></label></th>
                 <td>
-                    <select name="<?php echo $value['id']; ?>" id="<?php echo $value['id']; ?>" <?php if (!empty($value['attributes'])) {
+                    <select name="<?php echo esc_attr($id); ?>" id="<?php echo esc_attr($id); ?>" <?php if (!empty($value['attributes'])) {
                         echo \WonderWp\Functions\paramsToHtml($value['attributes']);
                     } ?>>
                         <?php foreach ($value['options'] as $val => $option) { ?>
-                            <option value="<?php echo $val; ?>" <?php if (get_option($value['id']) == $val) {
-                                echo ' selected="selected"';
-                            } elseif ($val == $value['std']) {
-                                echo ' selected="selected"';
-                            } ?>><?php echo $option; ?></option>
+                            <option value="<?php echo esc_attr($val); ?>" <?php selected($current, (string) $val); ?>><?php echo esc_html($option); ?></option>
                         <?php } ?>
                     </select>
                 </td>
@@ -73,52 +127,34 @@ if ($request->getMethod() == 'POST' && !empty($request->request->get('saveOption
                 $ta_options = $value['options'];
                 ?>
                 <tr>
-                <th scope="row"><label for="<?php echo $value['id']; ?>"><?php echo __($value['name']); ?></label></th>
+                <th scope="row"><label for="<?php echo esc_attr($id); ?>"><?php echo esc_html($value['name'] ?? ''); ?></label></th>
                 <td>
-                    <textarea name="<?php echo $value['id']; ?>" id="<?php echo $value['id']; ?>"
-                              cols="<?php echo $ta_options['cols']; ?>" rows="<?php echo $ta_options['rows']; ?>"><?php
-                        if (get_option($value['id']) != "") {
-                            echo __(stripslashes(get_option($value['id'])));
-                        } else {
-                            echo __($value['std']);
-                        } ?></textarea>
-                    <span class="description"><?php echo __($value['desc']); ?></span>
+                    <textarea name="<?php echo esc_attr($id); ?>" id="<?php echo esc_attr($id); ?>"
+                              cols="<?php echo (int) ($ta_options['cols'] ?? 40); ?>" rows="<?php echo (int) ($ta_options['rows'] ?? 5); ?>"><?php
+                        echo esc_textarea($current); ?></textarea>
+                    <span class="description"><?php echo wp_kses_post($value['desc'] ?? ''); ?></span>
                 </td>
                 </tr><?php
                 break;
 
             case 'title':
             ?></table>
-        <?php echo '<h3 class="opt-group opt-group-title" data-group="' . sanitize_title($value['desc']) . '">' . __($value['desc']) . '</h3>';
+        <?php echo '<h3 class="opt-group opt-group-title" data-group="' . esc_attr(sanitize_title($value['desc'])) . '">' . esc_html($value['desc'] ?? '') . '</h3>';
         ?>
-        <table class="form-table opt-group" data-group="<?php echo sanitize_title($value['desc']); ?>">
+        <table class="form-table opt-group" data-group="<?php echo esc_attr(sanitize_title($value['desc'])); ?>">
             <?php
             break;
 
             case 'radio':
                 ?>
                 <tr>
-                <th scope="row"><?php echo __($value['name']); ?></th>
+                <th scope="row"><?php echo esc_html($value['name'] ?? ''); ?></th>
                 <td>
-                    <?php foreach ($value['options'] as $key => $option) {
-                        $radio_setting = get_option($value['id']);
-                        if ($radio_setting != '') {
-                            if ($key == get_option($value['id'])) {
-                                $checked = "checked=\"checked\"";
-                            } else {
-                                $checked = "";
-                            }
-                        } else {
-                            if ($key == $value['std']) {
-                                $checked = "checked=\"checked\"";
-                            } else {
-                                $checked = "";
-                            }
-                        } ?>
+                    <?php foreach ($value['options'] as $key => $option) { ?>
                         <div class="blocRadioSetting">
-                            <input type="radio" name="<?php echo $value['id']; ?>" id="<?php echo $value['id'] . $key; ?>"
-                                   value="<?php echo $key; ?>" <?php echo $checked; ?> /><label
-                                for="<?php echo $value['id'] . $key; ?>"><?php echo $option; ?></label>
+                            <input type="radio" name="<?php echo esc_attr($id); ?>" id="<?php echo esc_attr($id . $key); ?>"
+                                   value="<?php echo esc_attr($key); ?>" <?php checked($current, (string) $key); ?> /><label
+                                for="<?php echo esc_attr($id . $key); ?>"><?php echo esc_html($option); ?></label>
                         </div>
                     <?php } ?>
                 </td>
@@ -128,18 +164,11 @@ if ($request->getMethod() == 'POST' && !empty($request->request->get('saveOption
             case 'checkbox':
                 ?>
                 <tr>
-                <th scope="row"><?php echo __($value['name']); ?></th>
+                <th scope="row"><?php echo esc_html($value['name'] ?? ''); ?></th>
                 <td>
-                    <?php
-                    if (get_option($value['id'])) {
-                        $checked = "checked=\"checked\"";
-                    } else {
-                        $checked = "";
-                    }
-                    ?>
-                    <input type="checkbox" name="<?php echo $value['id']; ?>" id="<?php echo $value['id']; ?>"
-                           value="true" <?php echo $checked; ?> />
-                    <label for="<?php echo $value['id']; ?>"><?php echo __($value['desc']); ?></label>
+                    <input type="checkbox" name="<?php echo esc_attr($id); ?>" id="<?php echo esc_attr($id); ?>"
+                           value="true" <?php checked((bool) $stored, true); ?> />
+                    <label for="<?php echo esc_attr($id); ?>"><?php echo wp_kses_post($value['desc'] ?? ''); ?></label>
                 </td>
                 </tr><?php
                 break;
@@ -147,13 +176,14 @@ if ($request->getMethod() == 'POST' && !empty($request->request->get('saveOption
             default:
 
                 break;
-            }
+                }
             }
             ?>
         </table>
 
         <p class="submit">
-            <input name="save" type="submit" value="<?php _e('Sauvegarder'); ?>" class="button-primary"/>
+            <?php wp_nonce_field($nonceAction, $nonceName); ?>
+            <input name="save" type="submit" value="<?php echo esc_attr($submitLabel); ?>" class="button-primary"/>
             <input type="hidden" name="saveOptions" value="true"/>
         </p>
     </form>

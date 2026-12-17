@@ -2,6 +2,13 @@
 
 declare(strict_types=1);
 
+// Unit tests simulate a WordPress-loaded process: they are a legitimate caller of init.php and
+// the fragments, unlike a direct HTTP request to vendor/ (TPL-009), which is tested separately,
+// in a real subprocess with no bootstrap loaded (see DirectFileAccessTest).
+if (!defined('ABSPATH')) {
+    define('ABSPATH', sys_get_temp_dir() . '/wwp-test-abspath/');
+}
+
 /**
  * Minimal WordPress function stubs needed to unit-test the admin fragments in isolation,
  * without loading WordPress itself.

@@ -1,5 +1,7 @@
 <?php
 
+defined('ABSPATH') || exit;
+
 if (!empty($notification)) {
     echo $notification;
 }

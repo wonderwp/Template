@@ -1,5 +1,7 @@
 <?php
 
+defined('ABSPATH') || exit;
+
 use WonderWp\Component\DependencyInjection\Container;
 use WonderWp\Component\Template\Views\AdminVue;
 use WonderWp\Component\Template\Views\EditAdminView;

@@ -1,4 +1,5 @@
 <?php
+defined('ABSPATH') || exit;
 $request = \WonderWp\Component\HttpFoundation\Request::getInstance();
 
 // D4 (point 4): Request::get() is deprecated (Symfony 7.4) and reads query/request/attributes

@@ -1,4 +1,6 @@
-<?php if (!empty($notifications)) {
+<?php
+defined('ABSPATH') || exit;
+if (!empty($notifications)) {
     echo implode("\n", $notifications);
 } ?>
 <?php

@@ -20,8 +20,11 @@ $_formAttributes = \WonderWp\Functions\array_merge_recursive_distinct($defaultFo
 // English, and let the caller override it with an already-translated string.
 $submitLabel = isset($submitLabel) && is_string($submitLabel) ? $submitLabel : 'Save';
 
-// TPL-001: a user needs this capability (default manage_options) and a valid nonce to save.
-$optionsCapability = !empty($optionsCapability) ? (string) $optionsCapability : 'manage_options';
+// TPL-001: a user needs this capability (default edit_pages, matching the capability every
+// known WonderWp module already grants its admin menu — see WwpAdminChangerService's
+// DEFAULTMODULECAP) and a valid nonce to save. Pass a stricter 'optionsCapability' (e.g.
+// 'manage_options') to lock a given page down further.
+$optionsCapability = !empty($optionsCapability) ? (string) $optionsCapability : 'edit_pages';
 $nonceAction = 'wwp_save_options';
 $nonceName   = '_wwp_options_nonce';
 

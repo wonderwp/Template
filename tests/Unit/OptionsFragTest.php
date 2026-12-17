@@ -52,7 +52,7 @@ final class OptionsFragTest extends TestCase
 
     public function testValidNonceWithoutCapabilityDoesNotSave(): void
     {
-        $GLOBALS['wwp_test_caps'] = ['manage_options' => false];
+        $GLOBALS['wwp_test_caps'] = ['edit_pages' => false];
         $html                     = $this->renderWithPost(
             ['saveOptions' => 'true', 'opt' => 'x', self::NONCE_NAME => 'n-' . self::NONCE_ACTION],
             [$this->textOption('opt')]
@@ -64,7 +64,7 @@ final class OptionsFragTest extends TestCase
 
     public function testValidNonceAndCapabilitySavesPresentFields(): void
     {
-        $GLOBALS['wwp_test_caps'] = ['manage_options' => true];
+        $GLOBALS['wwp_test_caps'] = ['edit_pages' => true];
         $this->renderWithPost(
             ['saveOptions' => 'true', 'opt' => 'new value', self::NONCE_NAME => 'n-' . self::NONCE_ACTION],
             [$this->textOption('opt')]
@@ -73,9 +73,35 @@ final class OptionsFragTest extends TestCase
         $this->assertSame([['name' => 'opt', 'value' => 'new value']], $GLOBALS['wwp_test_update_calls']);
     }
 
+    /**
+     * D1 follow-up: the default capability is edit_pages, matching every known consumer's admin
+     * menu (see WwpAdminChangerService::$DEFAULTMODULECAP). A page that wants a stricter check
+     * can still pass 'optionsCapability' => 'manage_options' to render(); an edit_pages-only user
+     * must then be rejected even though they'd pass the default check.
+     */
+    public function testOptionsCapabilityOverrideIsEnforced(): void
+    {
+        $GLOBALS['wwp_test_caps'] = ['edit_pages' => true, 'manage_options' => false];
+
+        $request = Request::create('/wp-admin/admin.php?page=demo', 'POST', [
+            'saveOptions' => 'true',
+            'opt'         => 'new value',
+            self::NONCE_NAME => 'n-' . self::NONCE_ACTION,
+        ]);
+        Request::setInstance($request);
+
+        $frag = new VueFrag(self::TEMPLATE);
+        ob_start();
+        $frag->render(['options' => [$this->textOption('opt')], 'optionsCapability' => 'manage_options']);
+        $html = ob_get_clean();
+
+        $this->assertSame([], $GLOBALS['wwp_test_update_calls']);
+        $this->assertStringContainsString('not allowed', $html);
+    }
+
     public function testFieldAbsentFromPostIsNotWiped(): void
     {
-        $GLOBALS['wwp_test_caps']    = ['manage_options' => true];
+        $GLOBALS['wwp_test_caps']    = ['edit_pages' => true];
         $GLOBALS['wwp_test_options'] = ['opt' => 'kept'];
         $this->renderWithPost(
             ['saveOptions' => 'true', self::NONCE_NAME => 'n-' . self::NONCE_ACTION],
@@ -88,7 +114,7 @@ final class OptionsFragTest extends TestCase
 
     public function testArrayValueInPostIsIgnoredWithoutThrowing(): void
     {
-        $GLOBALS['wwp_test_caps'] = ['manage_options' => true];
+        $GLOBALS['wwp_test_caps'] = ['edit_pages' => true];
         $html                     = $this->renderWithPost(
             ['saveOptions' => 'true', 'opt' => ['x'], self::NONCE_NAME => 'n-' . self::NONCE_ACTION],
             [$this->textOption('opt')]
@@ -100,7 +126,7 @@ final class OptionsFragTest extends TestCase
 
     public function testSelectValueOutsideDeclaredChoicesIsIgnored(): void
     {
-        $GLOBALS['wwp_test_caps'] = ['manage_options' => true];
+        $GLOBALS['wwp_test_caps'] = ['edit_pages' => true];
         $select                   = ['id' => 'opt', 'type' => 'select', 'name' => 'N', 'std' => 'a', 'options' => ['a' => 'A', 'b' => 'B']];
         $this->renderWithPost(
             ['saveOptions' => 'true', 'opt' => 'not-a-choice', self::NONCE_NAME => 'n-' . self::NONCE_ACTION],
@@ -112,7 +138,7 @@ final class OptionsFragTest extends TestCase
 
     public function testCheckboxAbsentFromPostClearsIt(): void
     {
-        $GLOBALS['wwp_test_caps']    = ['manage_options' => true];
+        $GLOBALS['wwp_test_caps']    = ['edit_pages' => true];
         $GLOBALS['wwp_test_options'] = ['opt' => 'true'];
         $checkbox                    = ['id' => 'opt', 'type' => 'checkbox', 'name' => 'N', 'desc' => 'D'];
         $this->renderWithPost(
@@ -125,7 +151,7 @@ final class OptionsFragTest extends TestCase
 
     public function testBackslashesArePreserved(): void
     {
-        $GLOBALS['wwp_test_caps'] = ['manage_options' => true];
+        $GLOBALS['wwp_test_caps'] = ['edit_pages' => true];
         $this->renderWithPost(
             ['saveOptions' => 'true', 'opt' => 'C:\\temp\\new', self::NONCE_NAME => 'n-' . self::NONCE_ACTION],
             [$this->textOption('opt')]
@@ -136,7 +162,7 @@ final class OptionsFragTest extends TestCase
 
     public function testPasswordFieldEmptyPostKeepsStoredValue(): void
     {
-        $GLOBALS['wwp_test_caps']    = ['manage_options' => true];
+        $GLOBALS['wwp_test_caps']    = ['edit_pages' => true];
         $GLOBALS['wwp_test_options'] = ['api_key' => 'sk_live_123'];
         $password                    = ['id' => 'api_key', 'type' => 'password', 'name' => 'N', 'desc' => 'D'];
         $this->renderWithPost(

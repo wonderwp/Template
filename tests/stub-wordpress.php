@@ -184,6 +184,13 @@ if (!function_exists('wp_redirect')) {
     }
 }
 
+if (!function_exists('add_action')) {
+    function add_action($hook, $callback, $priority = 10, $acceptedArgs = 1)
+    {
+        $GLOBALS['wwp_test_add_action_calls'][] = ['hook' => $hook, 'callback' => $callback];
+    }
+}
+
 if (!function_exists('add_query_arg')) {
     function add_query_arg($key, $value = null)
     {

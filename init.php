@@ -10,17 +10,20 @@ add_action('wonderwp.loader.load', 'wwp_register_template_definitions_towards_co
 
 function wwp_register_template_definitions_towards_container(Container $container)
 {
-    //Views
-    $container['wwp.views.baseAdmin']    = function () {
+    // D3: these views are stateful (registerFrags() adds to the fragments they already hold), and
+    // a Pimple service closure is otherwise shared for the container's lifetime. factory() gives a
+    // fresh view on every read, so a view used twice in the same request never renders its
+    // fragments twice.
+    $container['wwp.views.baseAdmin']    = $container->factory(function () {
         return new AdminVue();
-    };
-    $container['wwp.views.listAdmin']    = function () {
+    });
+    $container['wwp.views.listAdmin']    = $container->factory(function () {
         return new ListAdminView();
-    };
-    $container['wwp.views.editAdmin']    = function () {
+    });
+    $container['wwp.views.editAdmin']    = $container->factory(function () {
         return new EditAdminView();
-    };
-    $container['wwp.views.optionsAdmin'] = function () {
+    });
+    $container['wwp.views.optionsAdmin'] = $container->factory(function () {
         return new OptionsAdminView();
-    };
+    });
 }

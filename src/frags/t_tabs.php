@@ -15,8 +15,9 @@ $tabs = !empty($values['tabs']) ? $values['tabs'] : [];
 <h2 class="nav-tab-wrapper">
     <?php
     foreach ($tabs as $tab => $tabInfos) {
-        $class = ($tab == $current) ? ' nav-tab-active' : '';
-        echo '<a class="nav-tab' . $class . '" href="' . $baseUrl . '&tab=' . $tab . '">' . $tabInfos['libelle'] . '</a>';
+        $class  = ($tab == $current) ? ' nav-tab-active' : '';
+        $tabUrl = $baseUrl . '&tab=' . rawurlencode((string) $tab);
+        echo '<a class="nav-tab' . esc_attr($class) . '" href="' . esc_url($tabUrl) . '">' . esc_html($tabInfos['libelle'] ?? '') . '</a>';
     }
     ?>
 </h2>

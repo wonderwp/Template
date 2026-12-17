@@ -27,8 +27,10 @@ class VueFrag
     public function render(array $values = [])
     {
         $params = array_merge_recursive_distinct($this->values, $values);
-        // Spread attributes
-        extract($params);
+        // Spread attributes, without overwriting this method's own variables ($this, $values,
+        // $params): TPL-008, a 'values' or 'params' key would otherwise silently replace them,
+        // and a 'this' key throws ("Cannot re-assign $this").
+        extract($params, EXTR_SKIP);
 
         include $this->templateFile;
     }

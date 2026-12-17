@@ -4,27 +4,23 @@
 <?php
 $screen = get_current_screen();
 ?>
-<div class="list-table-wrap" data-screen="<?php echo $screen->id; ?>">
+<div class="list-table-wrap" data-screen="<?php echo esc_attr($screen ? $screen->id : ''); ?>">
     <form method="get">
         <?php
-        //check if we need to add a page parameter
-        if(!empty($_GET['page'])){
-            $page = esc_attr($_GET['page']);
-            //add the page parameter to the form
-            echo '<input type="hidden" name="page" value="' . $page . '" />';
+        // TPL-007: read 'page' from the shared Request instead of $_GET directly.
+        $pageParam = \WonderWp\Component\HttpFoundation\Request::getInstance()->query->all()['page'] ?? '';
+        if (is_string($pageParam) && $pageParam !== '') {
+            echo '<input type="hidden" name="page" value="' . esc_attr($pageParam) . '" />';
         }
         ?>
     <?php
     /** @var \WonderWp\Component\PluginSkeleton\ListTable\AbstractListTable $listTableInstance */
     $wp_list_table = $listTableInstance;
-    $pagenum       = $wp_list_table->get_pagenum();
     $wp_list_table->prepare_items();
 
-    //pagination arguments
-    $total_pages = $wp_list_table->get_pagination_arg("total_pages");
-    if ($pagenum > $total_pages && $total_pages > 0) {
-        wp_redirect(add_query_arg("paged", $total_pages));
-    }
+    // TPL-007: the previous wp_redirect() here ran after this fragment's own output, so it never
+    // actually redirected (headers already sent) and had no exit if it somehow had. get_pagenum(),
+    // called by display() below, already clamps to total_pages once prepare_items() has run.
 
     //Table of elements
     $wp_list_table->display();

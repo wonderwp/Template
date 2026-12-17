@@ -42,4 +42,44 @@ final class TabsFragTest extends TestCase
 
         $this->assertStringNotContainsString('" onmouseover="', $html);
     }
+
+    /**
+     * D4 (point 4): Request::get() is deprecated since Symfony 7.4 and throws BadRequestException
+     * on an array value (?tab[]=1), instead of the 500 a plain array POST/GET gave before.
+     */
+    public function testArrayTabValueDoesNotThrow(): void
+    {
+        $html = $this->render([1 => ['libelle' => 'Tab']], 'page=demo&tab[]=1');
+
+        $this->assertIsString($html);
+    }
+
+    /**
+     * D4 (point 5): t_tabs.php removed 'tab' from the shared Request's query bag, so any code
+     * reading it after the tabs bar rendered (a content fragment, a hook) no longer saw it.
+     */
+    public function testRenderingDoesNotMutateTheSharedRequest(): void
+    {
+        $this->render([1 => ['libelle' => 'Tab']], 'page=demo&tab=2');
+
+        $this->assertSame('2', Request::getInstance()->query->get('tab'));
+    }
+
+    /**
+     * D4 (point 5) / TPL-008: the fragment read $values['tabs'] (VueFrag::render()'s raw
+     * argument) instead of the $tabs variable extract() puts in scope, so tabs set on the
+     * VueFrag's constructor (as opposed to passed to render()) were silently ignored.
+     */
+    public function testTabsSetOnTheConstructorAreNotIgnored(): void
+    {
+        $server  = ['SCRIPT_NAME' => '/wp-admin/admin.php', 'SCRIPT_FILENAME' => '/x/wp-admin/admin.php'];
+        Request::setInstance(Request::create('/wp-admin/admin.php?page=demo&tab=1', 'GET', [], [], [], $server));
+
+        $frag = new VueFrag(self::TEMPLATE, ['tabs' => [1 => ['libelle' => 'From constructor']]]);
+        ob_start();
+        $frag->render();
+        $html = ob_get_clean();
+
+        $this->assertStringContainsString('From constructor', $html);
+    }
 }

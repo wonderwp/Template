@@ -4,7 +4,7 @@
     $formViewInterfaceName = \WonderWp\Component\Form\FormViewInterface::class;
 
     /** @var \WonderWp\Component\Notification\AdminNotification $notification */
-    if (is_object($notification)) {
+    if (!empty($notification) && is_object($notification)) {
         echo $notification;
     }
 

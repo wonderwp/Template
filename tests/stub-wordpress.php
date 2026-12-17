@@ -103,9 +103,12 @@ if (!function_exists('esc_url')) {
     }
 }
 
+// Every call is recorded in $GLOBALS['wwp_test_translate_calls'], so a test can assert that a
+// given string was (or, for D4 bug 6, was deliberately NOT) passed through translation.
 if (!function_exists('__')) {
     function __($text, $domain = 'default')
     {
+        $GLOBALS['wwp_test_translate_calls'][] = $text;
         return (string) $text;
     }
 }
@@ -113,6 +116,7 @@ if (!function_exists('__')) {
 if (!function_exists('_e')) {
     function _e($text, $domain = 'default')
     {
+        $GLOBALS['wwp_test_translate_calls'][] = $text;
         echo (string) $text;
     }
 }

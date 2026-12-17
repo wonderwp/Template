@@ -13,6 +13,11 @@ if(!isset($formAttributes)){
 }
 $_formAttributes = \WonderWp\Functions\array_merge_recursive_distinct($defaultFormAttributes,$formAttributes);
 
+// D4 (point 6): no text domain = WordPress can never actually translate this string, so the
+// call just hid the fact that it stays in whatever language it is written in. Default to
+// English, and let the caller override it with an already-translated string.
+$submitLabel = isset($submitLabel) && is_string($submitLabel) ? $submitLabel : 'Save';
+
 // TPL-001: a user needs this capability (default manage_options) and a valid nonce to save.
 $optionsCapability = !empty($optionsCapability) ? (string) $optionsCapability : 'manage_options';
 $nonceAction = 'wwp_save_options';
@@ -87,12 +92,12 @@ if ($request->isMethod('POST') && !empty($posted['saveOptions'])) {
             case 'text':
                 ?>
                 <tr>
-                <th scope="row"><label for="<?php echo esc_attr($id); ?>"><?php echo esc_html(__($value['name'])); ?></label></th>
+                <th scope="row"><label for="<?php echo esc_attr($id); ?>"><?php echo esc_html($value['name'] ?? ''); ?></label></th>
                 <td>
                     <input name="<?php echo esc_attr($id); ?>" id="<?php echo esc_attr($id); ?>"
                            type="<?php echo esc_attr($value['type']); ?>"
                            value="<?php echo $value['type'] === 'password' ? '' : esc_attr($current); ?>"/>
-                    <span class="description"><?php echo wp_kses_post(__($value['desc'] ?? '')); ?></span>
+                    <span class="description"><?php echo wp_kses_post($value['desc'] ?? ''); ?></span>
                 </td>
                 </tr><?php
                 break;
@@ -100,7 +105,7 @@ if ($request->isMethod('POST') && !empty($posted['saveOptions'])) {
             case 'select':
                 ?>
                 <tr>
-                <th scope="row"><label for="<?php echo esc_attr($id); ?>"><?php echo esc_html(__($value['name'])); ?></label></th>
+                <th scope="row"><label for="<?php echo esc_attr($id); ?>"><?php echo esc_html($value['name'] ?? ''); ?></label></th>
                 <td>
                     <select name="<?php echo esc_attr($id); ?>" id="<?php echo esc_attr($id); ?>" <?php if (!empty($value['attributes'])) {
                         echo \WonderWp\Functions\paramsToHtml($value['attributes']);
@@ -117,19 +122,19 @@ if ($request->isMethod('POST') && !empty($posted['saveOptions'])) {
                 $ta_options = $value['options'];
                 ?>
                 <tr>
-                <th scope="row"><label for="<?php echo esc_attr($id); ?>"><?php echo esc_html(__($value['name'])); ?></label></th>
+                <th scope="row"><label for="<?php echo esc_attr($id); ?>"><?php echo esc_html($value['name'] ?? ''); ?></label></th>
                 <td>
                     <textarea name="<?php echo esc_attr($id); ?>" id="<?php echo esc_attr($id); ?>"
                               cols="<?php echo (int) ($ta_options['cols'] ?? 40); ?>" rows="<?php echo (int) ($ta_options['rows'] ?? 5); ?>"><?php
                         echo esc_textarea($current); ?></textarea>
-                    <span class="description"><?php echo wp_kses_post(__($value['desc'] ?? '')); ?></span>
+                    <span class="description"><?php echo wp_kses_post($value['desc'] ?? ''); ?></span>
                 </td>
                 </tr><?php
                 break;
 
             case 'title':
             ?></table>
-        <?php echo '<h3 class="opt-group opt-group-title" data-group="' . esc_attr(sanitize_title($value['desc'])) . '">' . esc_html(__($value['desc'])) . '</h3>';
+        <?php echo '<h3 class="opt-group opt-group-title" data-group="' . esc_attr(sanitize_title($value['desc'])) . '">' . esc_html($value['desc'] ?? '') . '</h3>';
         ?>
         <table class="form-table opt-group" data-group="<?php echo esc_attr(sanitize_title($value['desc'])); ?>">
             <?php
@@ -138,7 +143,7 @@ if ($request->isMethod('POST') && !empty($posted['saveOptions'])) {
             case 'radio':
                 ?>
                 <tr>
-                <th scope="row"><?php echo esc_html(__($value['name'])); ?></th>
+                <th scope="row"><?php echo esc_html($value['name'] ?? ''); ?></th>
                 <td>
                     <?php foreach ($value['options'] as $key => $option) { ?>
                         <div class="blocRadioSetting">
@@ -154,11 +159,11 @@ if ($request->isMethod('POST') && !empty($posted['saveOptions'])) {
             case 'checkbox':
                 ?>
                 <tr>
-                <th scope="row"><?php echo esc_html(__($value['name'])); ?></th>
+                <th scope="row"><?php echo esc_html($value['name'] ?? ''); ?></th>
                 <td>
                     <input type="checkbox" name="<?php echo esc_attr($id); ?>" id="<?php echo esc_attr($id); ?>"
                            value="true" <?php checked((bool) $stored, true); ?> />
-                    <label for="<?php echo esc_attr($id); ?>"><?php echo wp_kses_post(__($value['desc'] ?? '')); ?></label>
+                    <label for="<?php echo esc_attr($id); ?>"><?php echo wp_kses_post($value['desc'] ?? ''); ?></label>
                 </td>
                 </tr><?php
                 break;
@@ -173,7 +178,7 @@ if ($request->isMethod('POST') && !empty($posted['saveOptions'])) {
 
         <p class="submit">
             <?php wp_nonce_field($nonceAction, $nonceName); ?>
-            <input name="save" type="submit" value="<?php _e('Sauvegarder'); ?>" class="button-primary"/>
+            <input name="save" type="submit" value="<?php echo esc_attr($submitLabel); ?>" class="button-primary"/>
             <input type="hidden" name="saveOptions" value="true"/>
         </p>
     </form>

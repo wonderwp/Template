@@ -20,9 +20,10 @@ final class OptionsFragTest extends TestCase
 
     protected function setUp(): void
     {
-        $GLOBALS['wwp_test_options']      = [];
-        $GLOBALS['wwp_test_update_calls'] = [];
-        $GLOBALS['wwp_test_caps']         = [];
+        $GLOBALS['wwp_test_options']         = [];
+        $GLOBALS['wwp_test_update_calls']    = [];
+        $GLOBALS['wwp_test_caps']            = [];
+        $GLOBALS['wwp_test_translate_calls'] = [];
     }
 
     private function renderWithPost(array $post, array $options): string
@@ -199,6 +200,48 @@ final class OptionsFragTest extends TestCase
         $html = ob_get_clean();
 
         $this->assertStringContainsString(self::NONCE_NAME, $html);
+    }
+
+    /**
+     * D4 (point 6): __($value['name']) / __($value['desc']) are called with no text domain, so
+     * they can never actually be translated (WordPress ignores a translation registered under the
+     * wrong domain) — the call just hides that the string is never translated. The label/desc
+     * should be printed as-is; it is the caller's job to pass an already-translated string.
+     */
+    public function testLabelAndDescriptionAreNotPassedToTranslation(): void
+    {
+        Request::setInstance(Request::create('/wp-admin/admin.php?page=demo', 'GET'));
+        $frag = new VueFrag(self::TEMPLATE);
+        ob_start();
+        $frag->render(['options' => [$this->textOption('opt')]]);
+        ob_get_clean();
+
+        $this->assertNotContains('Name', $GLOBALS['wwp_test_translate_calls']);
+        $this->assertNotContains('Desc', $GLOBALS['wwp_test_translate_calls']);
+    }
+
+    /**
+     * D4 (point 6): the submit button was hardcoded French ("Sauvegarder") with no text domain,
+     * so it could never actually be translated either. Default to English, overridable per call.
+     */
+    public function testSubmitButtonDefaultsToSaveAndIsOverridable(): void
+    {
+        Request::setInstance(Request::create('/wp-admin/admin.php?page=demo', 'GET'));
+        $frag = new VueFrag(self::TEMPLATE);
+        ob_start();
+        $frag->render(['options' => []]);
+        $html = ob_get_clean();
+
+        $this->assertStringNotContainsString('Sauvegarder', $html);
+        $this->assertStringContainsString('value="Save"', $html);
+
+        Request::setInstance(Request::create('/wp-admin/admin.php?page=demo', 'GET'));
+        $frag = new VueFrag(self::TEMPLATE);
+        ob_start();
+        $frag->render(['options' => [], 'submitLabel' => 'Enregistrer']);
+        $html = ob_get_clean();
+
+        $this->assertStringContainsString('value="Enregistrer"', $html);
     }
 
     public function testSelectDoesNotMarkTwoOptionsSelected(): void
